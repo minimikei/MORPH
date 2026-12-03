@@ -1,114 +1,165 @@
-# MORPH
+MORPH
+Fault-Resilient Shared-Memory Communication Runtime
 
-### Modular, Portable Automotive Computing Platform
+MORPH is an independent systems-engineering project exploring reliable, high-performance inter-process communication (IPC) on Linux.
 
-**MORPH** is a hardware-independent automotive software platform designed to provide a unified foundation for high-performance vehicle computing systems.
+The project focuses on building a shared-memory publish/subscribe communication bus designed for concurrent processes, predictable performance and resilience to unexpected process termination.
 
-The goal is to decouple automotive application software from underlying hardware, operating systems and vendor-specific implementations, enabling software portability across different compute architectures and automotive platforms.
+The central objective is simple:
 
-MORPH aims to simplify the development, integration and deployment of automotive software by providing a modular architecture with well-defined interfaces, reusable infrastructure and platform-independent services.
+One process should never be able to bring down the communication infrastructure simply because it stalls or crashes.
 
-## Vision
+MORPH aims to provide a foundation for building robust multi-process systems through carefully designed shared-memory communication, explicit ownership semantics and rigorous verification.
 
-Modern automotive software platforms are increasingly complex, tightly coupled to specific hardware vendors and difficult to maintain across vehicle generations.
+Vision
 
-MORPH aims to change that.
+Modern multi-process systems depend on efficient communication between independent services. However, shared-memory communication introduces difficult challenges around synchronization, ownership, concurrency and process failure.
 
-By introducing a portable software foundation, MORPH enables automotive manufacturers and software developers to build applications once and deploy them across different hardware platforms with minimal platform-specific adaptation.
+A process terminating unexpectedly while modifying shared state can leave communication structures inconsistent or prevent other participants from making progress.
 
-**Build once. Adapt anywhere.**
+MORPH explores how these problems can be addressed through a fault-resilient communication architecture.
 
-## Design Principles
+The long-term vision is to evolve this foundation into a portable runtime platform supporting communication, service lifecycle management, supervision and deterministic execution.
 
-- **Hardware Independence** – Abstract hardware-specific implementations behind standardized interfaces.
-- **OS Portability** – Support multiple operating systems and execution environments.
-- **Modularity** – Independently developed, maintained and replaceable platform components.
-- **Deterministic Performance** – Predictable execution, efficient communication and low-overhead infrastructure.
-- **Scalability** – Support different compute configurations, from individual ECUs to centralized HPC architectures.
-- **Safety & Security** – Design with automotive safety, isolation and security requirements in mind.
-- **Long-Term Maintainability** – Reduce vendor dependencies and simplify platform evolution.
+Core Architecture
 
-## Architecture
+The initial architecture centres around a shared-memory publish/subscribe bus.
 
-MORPH is envisioned as a layered automotive software platform.
-
-```text
+text
 +--------------------------------------------------+
-|                Vehicle Applications             |
-+--------------------------------------------------+
-|              Platform Services                  |
+|                  Applications                    |
 |                                                  |
-|  Configuration | Diagnostics | State Management |
-|  Communication | Logging      | Supervision      |
-+--------------------------------------------------+
-|              MORPH Core Runtime                 |
+|  Publisher A     Publisher B     Publisher C     |
+|       |               |               |          |
++-------|---------------|---------------|----------+
 |                                                  |
-|  IPC | Lifecycle | Scheduling | Resource Mgmt    |
-+--------------------------------------------------+
-|           Hardware Abstraction Layer            |
-+--------------------------------------------------+
-|       Operating System / Platform Adapters      |
-+--------------------------------------------------+
-|              Hardware / Compute                 |
+|               MORPH IPC Runtime                  |
 |                                                  |
-|  NVIDIA DRIVE | QNX | Linux | Other SoCs         |
-+--------------------------------------------------+
-```
+|              Topic Management                    |
+|                                                  |
+|       +----------------------------------+       |
+|       |       Shared Memory Region      |       |
+|       |                                  |       |
+|       |   +--------------------------+   |       |
+|       |   |     Ring Management      |   |       |
+|       |   +--------------------------+   |       |
+|       |                                  |       |
+|       |   +--------------------------+   |       |
+|       |   |       Message Slots      |   |       |
+|       |   +--------------------------+   |       |
+|       |                                  |       |
+|       |   +--------------------------+   |       |
+|       |   |   Ownership & Recovery   |   |       |
+|       |   +--------------------------+   |       |
+|       +----------------------------------+       |
+|                                                  |
++------------------------|-------------------------+
+                         |
+              +----------+----------+
+              |          |          |
+          Subscriber A Subscriber B Subscriber C
 
-The architecture is intended to separate application logic, platform services and hardware-specific implementations through clearly defined interfaces.
+Shared-Memory Communication
 
-## Planned Components
+The communication bus is based on a shared-memory architecture with ring management and individual message slots.
 
-| Component | Responsibility |
-|---|---|
-| MORPH Core | Core runtime and platform infrastructure |
-| MORPH IPC | Inter-process communication abstractions |
-| MORPH Config | Centralized runtime configuration management |
-| MORPH Diagnostics | Logging, tracing and diagnostic infrastructure |
-| MORPH Lifecycle | Application and platform lifecycle management |
-| MORPH State | Platform state and transition management |
-| MORPH HAL | Hardware abstraction and vendor-specific adapters |
-| MORPH Security | Security infrastructure and access control |
-| MORPH Supervision | Health monitoring and fault supervision |
+The design explores:
 
-## Portability
+Multi-producer, multi-consumer communication.
+Efficient message publication and consumption.
+Explicit message ownership and synchronization.
+Independent topic-based communication.
+Bounded resource consumption.
+Isolation between communication participants.
+Ring and Slot Architecture
 
-MORPH is intended to support multiple automotive compute environments without exposing vendor-specific dependencies to application developers.
+The ring provides the structure for managing message positions and communication progress.
 
-Potential target environments include:
+Individual slots hold message data and associated ownership or synchronization metadata.
 
-- NVIDIA DRIVE platforms
-- BlackBerry QNX
-- Embedded Linux
-- Future automotive compute architectures
+Separating ring management from slot ownership provides a foundation for investigating concurrent access, participant isolation and recovery after unexpected termination.
 
-Platform-specific functionality should be implemented through dedicated adapters rather than leaking implementation details into the core platform.
+Process Failure and Recovery
 
-## Development Philosophy
+Fault resilience is a primary design requirement.
 
-MORPH is designed around a few fundamental ideas:
+MORPH explores how the communication infrastructure can remain operational when individual processes become unresponsive or terminate unexpectedly.
 
-1. Applications should not need to know which SoC they are running on.
-2. Platform services should expose consistent interfaces across operating systems.
-3. Hardware-specific functionality should remain isolated.
-4. Components should be independently testable.
-5. Performance and resource efficiency must remain first-class design considerations.
+Important scenarios include:
 
-## Project Status
+Publisher termination during message publication.
+Subscriber termination during message consumption.
+Process termination while holding shared resources.
+Stalled participants.
+Concurrent failures.
+Recovery of abandoned shared-memory state.
 
-**Early development / Architectural exploration**
+The objective is to prevent an individual participant from permanently blocking or corrupting unrelated communication.
 
-MORPH is an evolving project. Its architecture, component boundaries and supported platforms will be refined as development progresses.
+Verification and Testing
 
-The initial focus is establishing a robust core architecture, defining platform abstraction interfaces and validating portability across different operating systems and compute environments.
+Correctness is as important as performance.
 
-## Long-Term Vision
+MORPH will include dedicated verification infrastructure to test concurrent behaviour and failure scenarios.
 
-MORPH aims to become a reusable automotive software foundation that enables OEMs and developers to move beyond tightly coupled, hardware-specific software platforms.
+Verification	Objective
+Linearizability checker	Verify concurrent operation histories against defined semantics
+Process kill harness	Terminate participants at randomized execution points
+Concurrency testing	Exercise multiple simultaneous publishers and subscribers
+Recovery testing	Verify behaviour following unexpected process termination
+Latency benchmarks	Measure p50, p99 and p99.9 latency
+Throughput benchmarks	Measure sustained message throughput
+Stress testing	Identify corruption, deadlocks and resource exhaustion
 
-A common software foundation. Multiple hardware platforms. No unnecessary vendor lock-in.
+Performance measurements will be accompanied by documented hardware, workload and test configurations to make results reproducible.
 
----
+Design Principles
+Fault Isolation – Individual process failures should not compromise unrelated participants.
+Concurrency Correctness – Shared state must remain consistent under concurrent access.
+Predictability – Communication behaviour and performance characteristics should be measurable.
+Resource Control – Memory usage and communication resources should be explicitly managed.
+Portability – Architecture should avoid unnecessary operating-system dependencies.
+Verifiability – Design decisions should be supported by repeatable tests and measurable results.
+Roadmap
 
-* M O R P H *
-*Modular. Portable. Automotive. Computing.*
+The project is intended to evolve incrementally.
+
+Component	Objective
+MORPH IPC	Shared-memory publish/subscribe communication
+MORPH Recovery	Participant failure detection and shared-state recovery
+MORPH Verification	Linearizability checking and fault-injection infrastructure
+MORPH Diagnostics	Logging, tracing and performance instrumentation
+MORPH Runtime	Process and service lifecycle management
+MORPH Scheduling	Priority-aware execution and deadline monitoring
+MORPH Portability	Additional operating-system communication backends
+Development Status
+
+Early development / Architectural exploration
+
+The initial focus is the Linux shared-memory communication architecture.
+
+Current development priorities are:
+
+Define the shared-memory ring and slot architecture.
+Establish synchronization and ownership semantics.
+Define recovery behaviour following process termination.
+Develop a randomized process termination harness.
+Implement correctness checking and performance benchmarks.
+
+Additional runtime capabilities will follow once the communication foundation has been validated.
+
+Long-Term Vision
+
+MORPH aims to evolve beyond a standalone IPC mechanism into a fault-resilient runtime infrastructure for complex multi-process computing systems.
+
+The longer-term direction includes service supervision, lifecycle management, deterministic execution and portable operating-system backends.
+
+The ambition is to make communication and failure behaviour explicit, measurable and predictable.
+
+License
+
+MORPH is licensed under the MIT License.
+
+M O R P H
+
+Reliable communication. Predictable execution. Fault-resilient systems.
